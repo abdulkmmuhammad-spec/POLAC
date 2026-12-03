@@ -96,11 +96,8 @@ export const MatronDashboard: React.FC = () => {
   const fetchGuardRef = useRef(createStaleFetchGuard());
 
   const {
-    selectedDate,
-    setSelectedDate,
+    todayWAT: selectedDate,
     watTimeLabel,
-    isViewingPastDate,
-    jumpToToday,
     didRollover
   } = useWATDateRollover({
     onRollover: () => {
@@ -114,6 +111,17 @@ export const MatronDashboard: React.FC = () => {
       toast('New day — reset for Today');
     }
   });
+
+  const formattedTodayLabel = useMemo(() => {
+    const parsed = new Date(`${selectedDate}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime())) return selectedDate;
+    return parsed.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC'
+    });
+  }, [selectedDate]);
 
   useEffect(() => {
     if (activeCourses.length > 0 && !activeCourses.includes(selectedRC)) {
@@ -488,37 +496,21 @@ export const MatronDashboard: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-                      {isViewingPastDate && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            jumpToToday();
-                            setLastCompletedRC(null);
-                          }}
-                          className="min-h-[36px] px-3 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200/80 text-blue-700 text-xs font-bold active:scale-95 transition-all"
-                        >
-                          Today
-                        </button>
-                      )}
-                      <label className="relative flex items-center gap-1.5 min-h-[36px] px-2.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer">
+                      <div
+                        className="flex items-center gap-1.5 min-h-[36px] px-3 rounded-full bg-slate-100 border border-slate-200/70 text-slate-700 text-xs font-semibold tabular-nums select-none"
+                        title="Date is locked to Today (Nigeria Time)"
+                      >
                         <Calendar size={13} className="text-slate-500" />
-                        <input
-                          type="date"
-                          value={selectedDate}
-                          onChange={e => {
-                            setSelectedDate(e.target.value);
-                            setLastCompletedRC(null);
-                          }}
-                          className="bg-transparent text-xs font-semibold text-slate-800 outline-none w-[108px]"
-                        />
-                      </label>
+                        <span>Today · {formattedTodayLabel}</span>
+                        <Lock size={11} className="text-slate-400" />
+                      </div>
                       <span className="px-2.5 py-1.5 rounded-full text-xs font-bold tabular-nums bg-slate-950 text-white">
                         {submittedCount}/{activeCourses.length}
                       </span>
                     </div>
                   </div>
 
-                  {didRollover && !isViewingPastDate && (
+                  {didRollover && (
                     <div className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-semibold flex items-center justify-between">
                       <span>New day · Switched to Today</span>
                       <span className="text-slate-500 tabular-nums">{selectedDate}</span>
