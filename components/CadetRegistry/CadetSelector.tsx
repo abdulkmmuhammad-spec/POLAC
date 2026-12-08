@@ -22,26 +22,23 @@ export const CadetSelector: React.FC<CadetSelectorProps> = ({
     inlineList = false
 }) => {
     const [registry, setRegistry] = useState<any[]>([]);
-    const [allCadets, setAllCadets] = useState<any[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [isOpen, setIsOpen] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const fetchRegistry = async () => {
+        if (!courseNumber) {
+            setRegistry([]);
+            return;
+        }
         try {
             setLoadError(null);
-            console.log(`[CadetSelector] Fetching cadets for RC: ${courseNumber}`);
-            // Pass courseNumber to the database query for server-side filtering
+            // Strictly scope registry to the assigned courseNumber (never leak other courses)
             const data = await dbService.getCadetRegistry(undefined, undefined, undefined, courseNumber);
-            const activeData = data.filter(c => c.status !== 'DISMISSED');
-            console.log(`[CadetSelector] Found ${activeData.length} cadets for RC ${courseNumber}`);
+            const activeData = data.filter(
+                c => c.status !== 'DISMISSED' && Number(c.course_number) === Number(courseNumber)
+            );
             setRegistry(activeData);
-
-            // Also fetch all cadets as fallback
-            const allData = await dbService.getCadetRegistry();
-            const activeAllData = allData.filter(c => c.status !== 'DISMISSED');
-            console.log(`[CadetSelector] Total cadets in registry: ${activeAllData.length}`);
-            setAllCadets(activeAllData);
         } catch (err) {
             console.error('Error fetching cadets:', err);
             setLoadError('Failed to load cadet registry');
@@ -61,20 +58,12 @@ export const CadetSelector: React.FC<CadetSelectorProps> = ({
         return () => window.removeEventListener('cadet-registry-updated', handleUpdate);
     }, [courseNumber]);
 
-    const filtered = registry.filter(c =>
+    const displayCadets = registry.filter(c =>
         c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         c.squad.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-    // Use allCadets as fallback when registry is empty
-    const displayCadets = filtered.length > 0 ? filtered :
-        (searchTerm.length > 0 && allCadets.length > 0 ?
-            allCadets.filter(c =>
-                c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                c.squad.toLowerCase().includes(searchTerm.toLowerCase())
-            ) : []);
-
-    const hasRegistryData = registry.length > 0 || allCadets.length > 0;
+    const hasRegistryData = registry.length > 0;
 
     const disabledKeySet = React.useMemo(() => {
         const s = new Set<string>();
@@ -157,10 +146,7 @@ export const CadetSelector: React.FC<CadetSelectorProps> = ({
                                     </p>
                                     {!searchTerm && (
                                         <p className="text-[10px] text-slate-400">
-                                            {registry.length === 0 && allCadets.length > 0
-                                                ? `Found ${allCadets.length} cadets in other courses. Your profile may need course update.`
-                                                : `Ensure the cadet is added to the Master Registry for Regular Course ${courseNumber}.`
-                                            }
+                                            Ensure the cadet is added to the Master Registry for Regular Course {courseNumber}.
                                         </p>
                                     )}
                                 </>

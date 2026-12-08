@@ -78,6 +78,16 @@ const EMPTY_EXCEPTION_COUNTS: Record<ExceptionKey, number> = {
   yetToReport: 0
 };
 
+const getActiveParadeForHour = (
+  hour: number,
+  settings: { musterStartHour: number; musterEndHour: number; tattooStartHour: number }
+): ParadeType => {
+  if (hour >= settings.musterEndHour || hour >= settings.tattooStartHour) {
+    return ParadeType.TATTOO;
+  }
+  return ParadeType.MUSTER;
+};
+
 export const ParadeForm: React.FC<ParadeFormProps> = ({
   overrideCourseNumber,
   overrideTotalCadets,
@@ -118,6 +128,7 @@ export const ParadeForm: React.FC<ParadeFormProps> = ({
   } = useWATDateRollover({
     onRollover: () => {
       if (!externalDate) {
+        hasManualParadeSelectionRef.current = false;
         setShowPreview(false);
         setPreviewData(null);
         setTagSheetCategory(null);
@@ -128,9 +139,32 @@ export const ParadeForm: React.FC<ParadeFormProps> = ({
     }
   });
 
-  const [internalParadeType, setInternalParadeType] = useState<ParadeType>(
-    isMatronMode ? ParadeType.TATTOO : ParadeType.MUSTER
+  const currentWATHour = Number((watTimeLabel || getWATTimeStr()).split(':')[0]);
+  const activeAutoParade = getActiveParadeForHour(currentWATHour, submissionSettings);
+  const hasManualParadeSelectionRef = useRef(false);
+
+  const [internalParadeType, setInternalParadeType] = useState<ParadeType>(() =>
+    isMatronMode ? ParadeType.TATTOO : activeAutoParade
   );
+
+  // Dynamically advance parade selector when Muster window elapses / Tattoo opens
+  useEffect(() => {
+    if (isMatronMode || externalParadeType) return;
+    if (internalDate !== todayWAT) return;
+
+    if (!hasManualParadeSelectionRef.current && internalParadeType !== activeAutoParade) {
+      setInternalParadeType(activeAutoParade);
+      return;
+    }
+
+    if (
+      internalParadeType === ParadeType.MUSTER &&
+      activeAutoParade === ParadeType.TATTOO &&
+      !hasManualParadeSelectionRef.current
+    ) {
+      setInternalParadeType(ParadeType.TATTOO);
+    }
+  }, [isMatronMode, externalParadeType, internalDate, todayWAT, activeAutoParade, internalParadeType]);
 
   const formDate = externalDate ?? internalDate;
   const formParadeType = isMatronMode
@@ -143,6 +177,7 @@ export const ParadeForm: React.FC<ParadeFormProps> = ({
   };
 
   const setFormParadeType = (t: ParadeType) => {
+    hasManualParadeSelectionRef.current = true;
     if (onParadeTypeChange) onParadeTypeChange(t);
     else setInternalParadeType(t);
   };

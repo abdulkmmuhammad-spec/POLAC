@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Plus, Trash2, Users, Search, Upload, Download, FileText, ShieldAlert } from 'lucide-react';
 import { dbService } from '../../services/dbService';
+import { useAuth } from '../../context/AuthContext';
 import { useParade } from '../../context/ParadeContext';
+import { UserRole } from '../../types';
 import { formatRC, calculateCurrentLevel } from '../../utils/rcHelpers';
 import * as XLSX from 'xlsx';
 import { toast } from 'react-hot-toast';
@@ -14,7 +16,10 @@ import { BulkCoursePurgeModal } from './BulkCoursePurgeModal';
 
 export const CadetManager: React.FC = () => {
     const location = useLocation();
+    const { currentUser } = useAuth();
     const { activeRC } = useParade();
+    const isCourseOfficer = currentUser?.role === UserRole.COURSE_OFFICER;
+    const lockedCourseNumber = isCourseOfficer ? currentUser?.courseNumber : undefined;
     const [cadets, setCadets] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -23,7 +28,7 @@ export const CadetManager: React.FC = () => {
     const [selectedCadet, setSelectedCadet] = useState<any | null>(null);
     const [showPreview, setShowPreview] = useState(false);
     const [previewData, setPreviewData] = useState<any>(null);
-    const [courseFilter, setCourseFilter] = useState<number | 'all'>('all');
+    const [courseFilter, setCourseFilter] = useState<number | 'all'>(lockedCourseNumber ?? 'all');
     const [statusFilter, setStatusFilter] = useState<'ACTIVE' | 'RELEGATED' | 'DISMISSED' | 'GRADUATED'>('ACTIVE');
     const [graduatedCohorts, setGraduatedCohorts] = useState<any[]>([]);
     const [selectedGradCohort, setSelectedGradCohort] = useState<number | null>(null);
@@ -38,15 +43,15 @@ export const CadetManager: React.FC = () => {
     // New Cadet Form
     const [newName, setNewName] = useState('');
     const [newSquad, setNewSquad] = useState('');
-    const [newCourseNumber, setNewCourseNumber] = useState<number>(activeRC);
+    const [newCourseNumber, setNewCourseNumber] = useState<number>(lockedCourseNumber ?? activeRC);
 
     const fetchCadets = async (isInitial = true, search = debouncedSearch, filter = courseFilter, status = statusFilter) => {
         setIsLoading(true);
         try {
             const from = isInitial ? 0 : cadets.length;
             const to = from + PAGE_SIZE - 1;
-            const rcFilter = filter === 'all' ? undefined : filter;
-            const data = await dbService.getCadetRegistry(from, to, search, rcFilter, status);
+            const effectiveFilter = lockedCourseNumber ?? (filter === 'all' ? undefined : filter);
+            const data = await dbService.getCadetRegistry(from, to, search, effectiveFilter, status);
 
             if (isInitial) {
                 setCadets(data);

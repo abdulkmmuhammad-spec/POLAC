@@ -183,10 +183,20 @@ export const reportService = {
 
                     currentY += 10;
 
-                    const tableBody = groupItems.map((item) => {
+                    const formatAuditSquad = (raw?: string): string => {
+                        const trimmed = String(raw || '').trim();
+                        if (!trimmed) return 'N/A';
+                        if (/^squad\b/i.test(trimmed)) {
+                            return trimmed.toUpperCase();
+                        }
+                        return `SQUAD ${trimmed.toUpperCase()}`;
+                    };
+
+                    const tableBody = groupItems.map((item, idx) => {
                         const dateStr = new Date(item.r.date).toLocaleDateString();
                         return [
-                            item.squad?.toUpperCase() || 'N/A',
+                            String(idx + 1),
+                            formatAuditSquad(item.squad),
                             item.name.toUpperCase(),
                             item.status.toUpperCase(),
                             `${dateStr} (${item.r.paradeType})`
@@ -195,18 +205,19 @@ export const reportService = {
 
                     autoTable(doc, {
                         startY: currentY,
-                        head: [['SQUAD', 'CADET IDENTIFIER', 'STATUS PIP', 'DATE / TRAINING TYPE']],
+                        head: [['S/N', 'SQUAD', 'CADET NAME', 'STATUS', 'DATE / PARADE']],
                         body: tableBody,
                         headStyles: { fillColor: [30, 58, 138], fontSize: 10, halign: 'left' },
                         styles: { fontSize: 10, cellPadding: 5 },
                         columnStyles: {
-                            0: { fontStyle: 'bold', cellWidth: 30 },
-                            1: { fontStyle: 'bold', cellWidth: 60 },
-                            2: { fontStyle: 'bold', cellWidth: 40 },
-                            3: { fontStyle: 'italic' }
+                            0: { cellWidth: 14, halign: 'center' },
+                            1: { fontStyle: 'bold', cellWidth: 28 },
+                            2: { fontStyle: 'bold', cellWidth: 55 },
+                            3: { fontStyle: 'bold', cellWidth: 32 },
+                            4: { fontStyle: 'italic' }
                         },
                         didParseCell: (data: any) => {
-                            if (data.section === 'body' && data.column.index === 2) {
+                            if (data.section === 'body' && data.column.index === 3) {
                                 // Status styling
                                 const text = data.cell.raw;
                                 if (text === 'ABSENT') data.cell.styles.textColor = [159, 18, 57]; // Rose 700
